@@ -160,7 +160,7 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
 <dialog id="dlg"><div style="display:flex;justify-content:space-between;align-items:center"><div class="tabs"><button id="tw" class="on">위젯 추가</button><button id="tt">템플릿</button></div><button id="close">닫기</button></div><div class="gal" id="gal"></div><div id="tsheet"></div></dialog>
 
 <script>
-const KEY='widget-diary-v1';const APPV='2026-12-18.3';
+const KEY='widget-diary-v1';const APPV='2026-12-18.4';
 const THEMES=['linear-gradient(135deg,#fde2e4,#e2ece9 55%,#dfe7fd)','linear-gradient(135deg,#fff1c9,#ffd6c9)','linear-gradient(135deg,#d4f0e3,#cfe8ff)','linear-gradient(135deg,#e6dcff,#ffd9ef)','linear-gradient(135deg,#2d3142,#4f5d75)'];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const SZ={s:'작게 1×1',m:'가로 2×1',l:'크게 2×2',xl:'와이드 4×2'};
@@ -306,19 +306,12 @@ sleep:{n:'수면',ic:'🌙',d:'수면 시간 슬라이더',sizes:['s','m'],r(b,v
 rating:{n:'오늘의 점수',ic:'⭐',d:'별점으로 하루 평가',sizes:['s','m'],r(b,v,set){const w=h('div','stars center');w.style.flexWrap='wrap';w.style.gap='0';const p=n=>[...w.children].forEach((c,j)=>c.classList.toggle('on',j<n));for(let i=1;i<=5;i++){const x=h('button','','⭐');x.onclick=()=>{const n=v===i?0:i;v=n;set(n);p(n)};w.append(x)}p(v||0);b.append(w)}},
 gratitude:{n:'감사 3줄',ic:'🌷',d:'감사한 일 세 가지',sizes:['m','l'],r(b,v,set){v=v||['','',''];v.forEach((s,i)=>{const x=h('input','line');x.type='text';x.placeholder=(i+1)+'. 감사한 일';x.value=s;x.oninput=()=>{v[i]=x.value;set(v)};b.append(x)})}},
 photo:{n:'사진',ic:'🖼️',d:'오늘의 사진 한 장',sizes:['s','m','l','xl'],r(b,v,set){const paint=()=>{b.innerHTML='';if(v){const i=h('img','ph');i.src=v;i.onclick=()=>{if(!editing&&confirm2()){v=null;set(null);paint()}};b.append(i)}else{const l=h('label','pick','＋ 사진 선택');const f=h('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const m=800,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);v=c.toDataURL('image/jpeg',.8);set(v);paint()};im.src=fr.result};fr.readAsDataURL(file)};l.append(f);b.append(l)}};paint()}},
-weather:{n:'날씨',ic:'⛅',d:'날씨와 기온 (📍로 현재 위치 날씨 자동 입력)',sizes:['s','m'],r(b,v,set,w,ro){v=v||{i:null,t:''};const k=keyOf(cur),isToday=k===keyOf(new Date());
-  const em=h('div','emo'),t=h('input','line'),st=h('small');st.style.cssText='display:block;color:var(--sub);margin-top:2px;min-height:1em';
-  const commit=()=>{(S.data[k]=S.data[k]||{})[w.id]=v;save()};
-  const paint=()=>{[...em.querySelectorAll('button[data-e]')].forEach(c=>c.classList.toggle('on',c.dataset.e===v.i));t.value=v.t||'';st.textContent=v.auto?'📍 '+v.auto+' 현재 위치 기준':''};
-  ['☀️','⛅','☁️','🌧️','❄️'].forEach(e=>{const x=h('button','',e);x.dataset.e=e;x.onclick=()=>{v.i=e;v.auto=null;commit();paint()};em.append(x)});
-  const WI=c=>c===0?'☀️':c<=2?'⛅':c<=48?'☁️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌧️':c<=86?'❄️':'🌧️';
-  const auto=()=>{if(!navigator.geolocation){st.textContent='이 기기에서는 위치를 쓸 수 없어요';return}st.textContent='위치 확인 중… (권한 창이 뜨면 허용을 눌러 주세요)';
-    navigator.geolocation.getCurrentPosition(async p=>{try{const u='https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude.toFixed(2)+'&longitude='+p.coords.longitude.toFixed(2)+'&current=temperature_2m,weather_code&timezone=auto';
-      const r=await fetch(u);if(!r.ok)throw new Error('서버 응답 '+r.status);const c=(await r.json()).current;v.i=WI(c.weather_code);v.t=Math.round(c.temperature_2m)+'°';v.auto=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});commit();paint()}catch(e){st.textContent='날씨를 가져오지 못했어요 · '+(e&&e.message||'알 수 없는 오류')}},
-      er=>{st.textContent=(er&&er.code===1?'위치 권한이 꺼져 있어요 · 설정 > 개인정보 보호 및 보안 > 위치 서비스 > Safari 웹사이트를 허용해 주세요':er&&er.code===3?'위치 확인 시간이 지났어요 · 📍를 다시 눌러 보세요':'위치를 알 수 없어요')+' (코드 '+(er&&er.code)+')'},{timeout:12000,maximumAge:600000})};
-  if(!ro){const ab=h('button','','📍');ab.title='현재 위치의 날씨를 자동으로 넣기';ab.onclick=auto;em.append(ab)}
-  t.type='text';t.placeholder='기온 (예: 21°)';t.oninput=()=>{v.t=t.value;v.auto=null;commit();st.textContent=''};
-  b.append(em,t,st);paint();if(!ro&&isToday&&!v.i&&!v.t)auto()}},
+weather:{n:'날씨',ic:'⛅',d:'날씨 아이콘 + 내가 느낀 체감 기온',sizes:['s','m'],r(b,v,set,w,ro){v=v||{i:null,t:''};
+  const em=h('div','emo'),t=h('input','line');
+  const paint=()=>{em.innerHTML='';if(v.i){const x=h('button','on',v.i);x.title='눌러서 다시 고르기';x.style.fontSize='clamp(40px,60%,64px)';x.onclick=()=>{if(ro)return;v.i=null;set({i:null,t:v.t});paint()};em.append(x)}
+    else['☀️','⛅','☁️','🌧️','❄️'].forEach(e=>{const x=h('button','',e);x.onclick=()=>{if(ro)return;v.i=e;set({i:v.i,t:v.t});paint()};em.append(x)})};
+  t.type='text';t.placeholder='체감 기온 (예: 21°)';t.value=v.t||'';t.oninput=()=>{v.t=t.value;set({i:v.i,t:v.t})};
+  paint();b.append(em,t)}},
 expense:{n:'가계부',ic:'💰',d:'오늘 쓴 돈 기록',sizes:['m','l'],r(b,v,set){const items=v||[];const list=h('div');const n=h('input');n.type='text';n.placeholder='항목';const a=h('input');a.type='number';a.placeholder='금액';const f=h('div','row');f.append(n,a);a.style.width='90px';const tot=h('div','tot');
   const paint=()=>{list.innerHTML='';let s=0;items.forEach((it,i)=>{s+=it.a;const r=h('div','row',`<span>${esc(it.n)}</span><span style="margin-left:auto">${it.a.toLocaleString()}</span>`);const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)});tot.textContent='합계 '+s.toLocaleString()+'원'};
   a.onkeydown=n.onkeydown=e=>{if(e.key==='Enter'&&n.value.trim()&&a.value){items.push({n:n.value.trim(),a:+a.value});n.value=a.value='';set(items);paint()}};paint();b.append(list,f,tot)}}
