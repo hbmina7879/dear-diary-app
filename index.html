@@ -160,7 +160,7 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
 <dialog id="dlg"><div style="display:flex;justify-content:space-between;align-items:center"><div class="tabs"><button id="tw" class="on">위젯 추가</button><button id="tt">템플릿</button></div><button id="close">닫기</button></div><div class="gal" id="gal"></div><div id="tsheet"></div></dialog>
 
 <script>
-const KEY='widget-diary-v1';const APPV='2026-12-18.4';
+const KEY='widget-diary-v1';const APPV='2026-12-18.5';
 const THEMES=['linear-gradient(135deg,#fde2e4,#e2ece9 55%,#dfe7fd)','linear-gradient(135deg,#fff1c9,#ffd6c9)','linear-gradient(135deg,#d4f0e3,#cfe8ff)','linear-gradient(135deg,#e6dcff,#ffd9ef)','linear-gradient(135deg,#2d3142,#4f5d75)'];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const SZ={s:'작게 1×1',m:'가로 2×1',l:'크게 2×2',xl:'와이드 4×2'};
@@ -235,10 +235,13 @@ memo:{n:'메모',ic:'📝',d:'타이핑 + 애플펜슬 손글씨 (종이는 추�
   cv.onpointermove=e=>{if(!drawing)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>{const c=pt(ev);if(hl()){path.push(c);hlDraw()}else seg(last,c);last=c})};
   const end=()=>{if(!drawing)return;drawing=false;snap=null;v.ink=cv.toDataURL();save()};cv.onpointerup=cv.onpointercancel=end;
   setMode('key');b.append(tpanel,panel,paper,bar)}},
-todo:{n:'할 일',ic:'✅',d:'체크리스트 (빈 점선 상자 → 눌러서 검정 상자)',sizes:['m','l','xl'],r(b,v,set){const items=v||[];const list=h('div');const f=h('div','row');const inp=h('input');inp.type='text';inp.placeholder='＋ 추가';const tm=h('input');tm.type='time';tm.title='알림 시각(선택)';tm.style.cssText='width:92px;flex:none';f.append(inp,tm);f.className='row line';
+todo:{n:'할 일',ic:'✅',d:'체크리스트 · 목표 시각 → 완료 시각(소요 시간)',sizes:['m','l','xl'],r(b,v,set){const items=v||[];const list=h('div');const f=h('div','row');const inp=h('input');inp.type='text';inp.placeholder='＋ 추가';const tm=h('input');tm.type='time';tm.title='목표 시각(선택)';tm.style.cssText='width:92px;flex:none';f.append(inp,tm);f.className='row line';
   const ex=h('button','pill','⏰ 미리알림으로 내보내기 (.ics)');ex.style.cssText='margin-top:6px;font-size:12px;padding:6px 10px';
-  const paint=()=>{list.innerHTML='';items.forEach((it,i)=>{const r=h('div','row');const c=h('button','cbx'+(it.done?' on':''));c.type='button';c.setAttribute('role','checkbox');c.setAttribute('aria-checked',it.done?'true':'false');c.onclick=()=>{it.done=!it.done;set(items);paint()};const s=h('span',it.done?'done':'',esc(it.t));r.append(c,s);if(it.time)r.append(h('small','',' ⏰'+it.time));const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)})};
-  const add=()=>{if(inp.value.trim()){items.push({t:inp.value.trim(),done:false,time:tm.value||''});inp.value=tm.value='';set(items);paint()}};
+  const paint=()=>{list.innerHTML='';items.forEach((it,i)=>{const r=h('div','row');const c=h('button','cbx'+(it.done?' on':''));c.type='button';c.setAttribute('role','checkbox');c.setAttribute('aria-checked',it.done?'true':'false');c.onclick=()=>{it.done=!it.done;it.doneAt=it.done?Date.now():null;set(items);paint()};const s=h('span',it.done?'done':'',esc(it.t));r.append(c,s);const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+      const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));if(m<1)return '1분 미만';if(m<60)return m+'분';if(m<1440)return Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'');return Math.floor(m/1440)+'일'+(Math.floor(m%1440/60)?' '+Math.floor(m%1440/60)+'시간':'')};
+      if(it.done&&it.doneAt)r.append(h('small','',' ✓ '+hm(it.doneAt)+(it.at?' ('+dur(it.doneAt-it.at)+')':'')));
+      else if(!it.done&&it.time)r.append(h('small','',' 🎯 '+it.time));const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)})};
+  const add=()=>{if(inp.value.trim()){items.push({t:inp.value.trim(),done:false,time:tm.value||'',at:Date.now()});inp.value=tm.value='';set(items);paint()}};
   inp.onkeydown=e=>{if(e.key==='Enter')add()};tm.onchange=()=>{if(inp.value.trim())add()};
   ex.onclick=async()=>{const open=items.filter(x=>!x.done);if(!open.length){ex.textContent='내보낼 할 일이 없어요';return}
     const dl=await claude.use('downloads').catch(()=>null);if(!dl){ex.textContent='이 환경에선 내보내기를 쓸 수 없어요';return}
