@@ -33,6 +33,8 @@ button:active{transform:scale(.96)}
 .w.drag{animation:none;z-index:20;opacity:.85;box-shadow:0 14px 30px #0004}
 .w.over{outline:3px dashed var(--acc)}
 .rz{display:none;position:absolute;right:6px;bottom:6px;width:26px;height:26px;z-index:6;cursor:nwse-resize;touch-action:none}.rz:after{content:'';position:absolute;right:3px;bottom:3px;width:14px;height:14px;border-right:4px solid var(--acc);border-bottom:4px solid var(--acc);border-radius:0 0 8px 0}.edit .rz{display:block}.edit .memo-w .mtool{right:42px}.w.resizing{outline:2px dashed var(--acc);outline-offset:-3px}
+.cbx{flex:none;width:22px;height:22px;padding:0;margin-right:8px;border:2px dashed #0007;border-radius:6px;background:transparent;cursor:pointer;vertical-align:middle}.cbx.on{background:#111;border:2px solid #111}
+#phm{min-height:62vh;align-items:center;justify-content:center;text-align:center;padding:0 20px;cursor:pointer;font-family:'Snell Roundhand','Apple Chancery','Segoe Script','Brush Script MT','Lucida Handwriting','Z003',cursive;font-size:clamp(44px,9vw,84px);line-height:1.15;color:#2b2b33;-webkit-tap-highlight-color:transparent}
 .appg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}.appb{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:inherit;padding:6px 2px;border-radius:14px;background:#fff9;-webkit-tap-highlight-color:transparent}.appb span{font-size:26px}.appb small{font-size:11px;color:var(--sub)}.appb i{position:absolute;top:-4px;right:-2px;font-style:normal;font-size:10px;background:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;text-align:center;box-shadow:0 1px 3px #0004}
 #bkd .bkb{display:block;width:100%;margin-top:10px;padding:12px;border-radius:14px;font-size:15px}#bkd small{display:block;color:var(--sub);margin-top:6px;line-height:1.45}
 .ctl{display:none;position:absolute;top:6px;right:6px;gap:4px;z-index:5}
@@ -130,7 +132,7 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
 #dtb input[type=color]{width:28px;height:24px;padding:0;border:0;background:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="다이어리"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#eeeef6">
-<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(re)return;re=true;location.reload()})}).catch(()=>{}))</script>
 </head>
 <body>
 <div class="wrap">
@@ -143,6 +145,7 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
     <button class="pill" id="stk" title="스티커 · 저장해 둔 이미지 보기/붙이기" aria-label="스티커">🖼️</button><input type="file" id="stkf" accept="image/*" multiple style="display:none">
     <div class="sw" id="sw"></div>
   </header>
+  <div id="phm" style="display:none"></div>
   <div id="stage"><div id="grid"></div><div id="stk-layer"></div><canvas id="ink"></canvas></div>
 </div>
 <div id="dv" aria-hidden="true"><div class="dvtop"><button class="pill" id="dvt">오늘</button><div class="dvdate"><small id="dvy"></small><b id="dvd" title="눌러서 날짜 숫자로 이동" style="cursor:pointer"></b><input id="dvi" type="text" inputmode="numeric" autocomplete="off" placeholder="20261225 · 12/25" style="display:none;text-align:center;font:inherit;font-size:20px;font-weight:700;border:2px solid var(--acc);border-radius:12px;padding:2px 8px;width:11em;background:#fff;color:#2b2b33"></div><button class="pill" id="dvx">닫기</button></div><div class="cur"></div><div id="ruler"><i id="tmark"></i></div><div id="strip"></div><div class="dvhint">두 손가락으로 오므리면 월·년 보기로, 벌리면 다시 확대 · 좌우로 밀어서 이동 · 카드를 한 번 누르면 선택, 가운데 카드를 다시 누르면 열기 · 위의 날짜를 눌러 숫자로 이동</div></div>
@@ -151,12 +154,13 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
 <button class="pill on bkb" id="bks">☁️ 백업 파일 저장하기</button>
 <small>저장 화면에서 <b>“파일에 저장”</b> → <b>iCloud Drive</b>를 고르면 iCloud에 보관돼요. 일기·메모·사진·낙서·스티커·설정이 모두 들어가요.</small>
 <button class="pill bkb" id="bkr">📥 백업 파일 불러오기</button><input type="file" id="bkf" accept=".json,application/json" style="display:none">
-<small id="bkm"></small><button class="pill bkb" id="bkc" style="display:none;background:#e5484d;color:#fff"></button></dialog>
+<small id="bkm"></small><button class="pill bkb" id="bkn">🔄 최신 버전으로 새로고침</button><small id="bkv"></small>
+<button class="pill bkb" id="bkc" style="display:none;background:#e5484d;color:#fff"></button></dialog>
 <dialog id="slib"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">스티커 이미지</b><button id="slibx">닫기</button></div><div class="gal" id="slg"></div></dialog>
 <dialog id="dlg"><div style="display:flex;justify-content:space-between;align-items:center"><div class="tabs"><button id="tw" class="on">위젯 추가</button><button id="tt">템플릿</button></div><button id="close">닫기</button></div><div class="gal" id="gal"></div><div id="tsheet"></div></dialog>
 
 <script>
-const KEY='widget-diary-v1';
+const KEY='widget-diary-v1';const APPV='2026-12-18.3';
 const THEMES=['linear-gradient(135deg,#fde2e4,#e2ece9 55%,#dfe7fd)','linear-gradient(135deg,#fff1c9,#ffd6c9)','linear-gradient(135deg,#d4f0e3,#cfe8ff)','linear-gradient(135deg,#e6dcff,#ffd9ef)','linear-gradient(135deg,#2d3142,#4f5d75)'];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const SZ={s:'작게 1×1',m:'가로 2×1',l:'크게 2×2',xl:'와이드 4×2'};
@@ -231,9 +235,9 @@ memo:{n:'메모',ic:'📝',d:'타이핑 + 애플펜슬 손글씨 (종이는 추�
   cv.onpointermove=e=>{if(!drawing)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>{const c=pt(ev);if(hl()){path.push(c);hlDraw()}else seg(last,c);last=c})};
   const end=()=>{if(!drawing)return;drawing=false;snap=null;v.ink=cv.toDataURL();save()};cv.onpointerup=cv.onpointercancel=end;
   setMode('key');b.append(tpanel,panel,paper,bar)}},
-todo:{n:'할 일',ic:'✅',d:'체크리스트 + 미리알림(.ics) 내보내기',sizes:['m','l','xl'],r(b,v,set){const items=v||[];const list=h('div');const f=h('div','row');const inp=h('input');inp.type='text';inp.placeholder='＋ 추가';const tm=h('input');tm.type='time';tm.title='알림 시각(선택)';tm.style.cssText='width:92px;flex:none';f.append(inp,tm);f.className='row line';
+todo:{n:'할 일',ic:'✅',d:'체크리스트 (빈 점선 상자 → 눌러서 검정 상자)',sizes:['m','l','xl'],r(b,v,set){const items=v||[];const list=h('div');const f=h('div','row');const inp=h('input');inp.type='text';inp.placeholder='＋ 추가';const tm=h('input');tm.type='time';tm.title='알림 시각(선택)';tm.style.cssText='width:92px;flex:none';f.append(inp,tm);f.className='row line';
   const ex=h('button','pill','⏰ 미리알림으로 내보내기 (.ics)');ex.style.cssText='margin-top:6px;font-size:12px;padding:6px 10px';
-  const paint=()=>{list.innerHTML='';items.forEach((it,i)=>{const r=h('div','row');const c=h('input');c.type='checkbox';c.checked=it.done;c.onchange=()=>{it.done=c.checked;set(items);paint()};const s=h('span',it.done?'done':'',esc(it.t));r.append(c,s);if(it.time)r.append(h('small','',' ⏰'+it.time));const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)})};
+  const paint=()=>{list.innerHTML='';items.forEach((it,i)=>{const r=h('div','row');const c=h('button','cbx'+(it.done?' on':''));c.type='button';c.setAttribute('role','checkbox');c.setAttribute('aria-checked',it.done?'true':'false');c.onclick=()=>{it.done=!it.done;set(items);paint()};const s=h('span',it.done?'done':'',esc(it.t));r.append(c,s);if(it.time)r.append(h('small','',' ⏰'+it.time));const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)})};
   const add=()=>{if(inp.value.trim()){items.push({t:inp.value.trim(),done:false,time:tm.value||''});inp.value=tm.value='';set(items);paint()}};
   inp.onkeydown=e=>{if(e.key==='Enter')add()};tm.onchange=()=>{if(inp.value.trim())add()};
   ex.onclick=async()=>{const open=items.filter(x=>!x.done);if(!open.length){ex.textContent='내보낼 할 일이 없어요';return}
@@ -255,7 +259,7 @@ todo:{n:'할 일',ic:'✅',d:'체크리스트 + 미리알림(.ics) 내보내기'
     else add2=txt.split(/\r?\n/).map(s=>s.replace(/^\s*(?:[-*•□☐]|\[[ xX]?\])?\s*/,'').trim()).filter(Boolean).map(t=>({t}));
     let n=0;add2.forEach(x=>{if(!items.some(i=>i.t===x.t&&(i.time||'')===(x.time||''))){items.push({t:x.t,done:!!x.done,time:x.time||''});n++}});
     set(items);paint();im.firstChild.textContent=n?`✓ ${n}개 가져왔어요`:'가져올 항목이 없어요'};
-  paint();b.append(list,f,ex,im)}},
+  paint();b.append(list,f)}},
 mood:{n:'기분',ic:'😊',d:'오늘의 기분 선택',sizes:['s','m'],r(b,v,set){if(typeof v==='number')v=['😢','😕','😐','🙂','😄'][v]||null;
   const ALL=['😄','🥰','😊','😎','🤩','😌','😐','😴','😕','😢','😭','😡','😰','🤒','🥳','🤔'];
   const paint=()=>{b.innerHTML='';const w=h('div','emo');
@@ -339,10 +343,15 @@ function memoHead(h4,w,ro,el){const o=w.opt=w.opt||{};el.classList.add('memo-w')
 /* ---------- render ---------- */
 const grid=$('#grid');
 function day(){return S.data[keyOf(cur)]||(S.data[keyOf(cur)]={})}
+const opened=new Set();let phShown=false;
+function reveal(){opened.add(keyOf(cur));draw()}
 function draw(){
   applyBg();
   $('#yr').textContent=cur.getFullYear()+'년';
   $('#dt').textContent=cur.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});
+  const key=keyOf(cur),tk=keyOf(new Date()),ph=!editing&&!opened.has(key)&&!hasData(cur);const pe=$('#phm');
+  pe.style.display=ph?'flex':'none';$('#stage').style.display=ph?'none':'';phShown=ph;
+  if(ph){pe.textContent=key===tk?'how was your day?':key<tk?'Memory':'Wait';pe.title='눌러서 쓰기'}
   grid.className=editing?'edit':'';grid.id='grid';
   $('#editdone').style.display=editing?'block':'none';document.body.classList.toggle('editing',editing);renderSw();
   build(grid,cur,false);
@@ -608,7 +617,8 @@ function openEditor(src,cb){
 (function(){const dg=$('#bkd'),msg=$('#bkm'),lbl=$('#bkl'),cb=$('#bkc');let pending=null;
   const fmt=t=>t?new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   const paintL=()=>{lbl.textContent=S.lastBackup?'마지막 백업: '+fmt(S.lastBackup):'아직 백업한 적이 없어요'};
-  $('#bk').onclick=()=>{pending=null;cb.style.display='none';msg.textContent='';paintL();dg.showModal()};$('#bkx').onclick=()=>dg.close();
+  $('#bk').onclick=()=>{pending=null;cb.style.display='none';msg.textContent='';paintL();dg.showModal()};$('#bkx').onclick=()=>dg.close();$('#bkv').textContent='앱 버전 '+APPV;
+  $('#bkn').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
   $('#bks').onclick=async()=>{S.lastBackup=Date.now();const d=new Date(),nm='dear-diary-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json';
     const blob=new Blob([JSON.stringify({app:'dear-diary',v:1,saved:new Date().toISOString(),state:S})],{type:'application/json'}),f=new File([blob],nm,{type:'application/json'});
     try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Dear Diary 백업'});save();paintL();msg.textContent='공유 창에서 저장한 뒤 완료예요'}
@@ -620,6 +630,8 @@ function openEditor(src,cb){
       pending=st;const days=Object.keys(st.data||{}).length;msg.textContent='불러올 백업: 기록이 있는 날 '+days+'일'+(x.saved?' · '+fmt(x.saved)+' 저장':'')+'. 지금 이 기기의 내용은 이 백업으로 바뀌어요(바뀌기 전 내용은 기기에 한 번 보관돼요).';cb.textContent='이 백업으로 덮어쓰기';cb.style.display='block'}
     catch(err){msg.textContent='Dear Diary 백업 파일이 아니에요'}};
   cb.onclick=()=>{if(!pending)return;try{localStorage.setItem(KEY+'-prev',localStorage.getItem(KEY)||'');localStorage.setItem(KEY,JSON.stringify(pending));location.reload()}catch(e){msg.textContent='저장 공간이 부족해서 불러오지 못했어요'}}})();
+$('#phm').onclick=()=>reveal();
+['add','doodle','stk'].forEach(id=>$('#'+id).addEventListener('click',()=>{if(phShown)reveal()},true));
 /* ---------- date browser (pull down) ---------- */
 const dv=$('#dv'),strip=$('#strip');let selDate=null,io=null,cards=[],raf=0;
 const RANGE=45,dayOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
