@@ -33,6 +33,7 @@ button:active{transform:scale(.96)}
 .w.drag{animation:none;z-index:20;opacity:.85;box-shadow:0 14px 30px #0004}
 .w.over{outline:3px dashed var(--acc)}
 .rz{display:none;position:absolute;right:6px;bottom:6px;width:26px;height:26px;z-index:6;cursor:nwse-resize;touch-action:none}.rz:after{content:'';position:absolute;right:3px;bottom:3px;width:14px;height:14px;border-right:4px solid var(--acc);border-bottom:4px solid var(--acc);border-radius:0 0 8px 0}.edit .rz{display:block}.edit .memo-w .mtool{right:42px}.w.resizing{outline:2px dashed var(--acc);outline-offset:-3px}
+.tgt{background:none;border:0;font-size:12px;color:var(--sub);padding:0 4px;cursor:pointer;margin-left:2px}.tgt:hover{color:var(--ink)}
 .cbx{flex:none;width:22px;height:22px;padding:0;margin-right:8px;border:2px dashed #0007;border-radius:6px;background:transparent;cursor:pointer;vertical-align:middle}.cbx.on{background:#111;border:2px solid #111}
 #phm{min-height:62vh;align-items:center;justify-content:center;text-align:center;padding:0 20px;cursor:pointer;font-family:'Snell Roundhand','Apple Chancery','Segoe Script','Brush Script MT','Lucida Handwriting','Z003',cursive;font-size:clamp(44px,9vw,84px);line-height:1.15;color:#2b2b33;-webkit-tap-highlight-color:transparent}
 .appg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}.appb{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:inherit;padding:6px 2px;border-radius:14px;background:#fff9;-webkit-tap-highlight-color:transparent}.appb span{font-size:26px}.appb small{font-size:11px;color:var(--sub)}.appb i{position:absolute;top:-4px;right:-2px;font-style:normal;font-size:10px;background:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;text-align:center;box-shadow:0 1px 3px #0004}
@@ -162,7 +163,7 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
 <dialog id="dlg"><div style="display:flex;justify-content:space-between;align-items:center"><div class="tabs"><button id="tw" class="on">위젯 추가</button><button id="tt">템플릿</button></div><button id="close">닫기</button></div><div class="gal" id="gal"></div><div id="tsheet"></div></dialog>
 
 <script>
-const KEY='widget-diary-v1';const APPV='2026-12-18.8';
+const KEY='widget-diary-v1';const APPV='2026-12-18.9';
 const THEMES=['linear-gradient(135deg,#fde2e4,#e2ece9 55%,#dfe7fd)','linear-gradient(135deg,#fff1c9,#ffd6c9)','linear-gradient(135deg,#d4f0e3,#cfe8ff)','linear-gradient(135deg,#e6dcff,#ffd9ef)','linear-gradient(135deg,#2d3142,#4f5d75)'];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const SZ={s:'작게 1×1',m:'가로 2×1',l:'크게 2×2',xl:'와이드 4×2'};
@@ -244,7 +245,8 @@ todo:{n:'할 일',ic:'✅',d:'체크리스트 · 목표 시각 → 완료 시각
   const paint=()=>{list.innerHTML='';items.forEach((it,i)=>{const r=h('div','row');const c=h('button','cbx'+(it.done?' on':''));c.type='button';c.setAttribute('role','checkbox');c.setAttribute('aria-checked',it.done?'true':'false');c.onclick=()=>{it.done=!it.done;it.doneAt=it.done?Date.now():null;set(items);paint()};const s=h('span',it.done?'done':'',esc(it.t));r.append(c,s);const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
       const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));if(m<1)return '1분 미만';if(m<60)return m+'분';if(m<1440)return Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'');return Math.floor(m/1440)+'일'+(Math.floor(m%1440/60)?' '+Math.floor(m%1440/60)+'시간':'')};
       if(it.done&&it.doneAt)r.append(h('small','',' ✓ '+hm(it.doneAt)+(it.at?' ('+dur(it.doneAt-it.at)+')':'')));
-      else if(!it.done&&it.time)r.append(h('small','',' 🎯 '+it.time));const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)})};
+      else if(!it.done){const tb=h('button','tgt',it.time?'🎯 '+it.time:'🎯＋');tb.type='button';tb.title='목표 시각 '+(it.time?'바꾸기':'정하기');
+        tb.onclick=()=>{const ti=h('input');ti.type='time';ti.value=it.time||'';ti.style.cssText='width:92px;flex:none;margin-left:4px';tb.replaceWith(ti);ti.focus();let fin=false;const done=()=>{if(fin)return;fin=true;it.time=ti.value||'';set(items);paint()};ti.onblur=done;ti.onkeydown=e=>{if(e.key==='Enter')done();else if(e.key==='Escape'){fin=true;paint()}}};r.append(tb)}const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)})};
   const add=()=>{if(inp.value.trim()){items.push({t:inp.value.trim(),done:false,time:tm.value||'',at:Date.now()});inp.value=tm.value='';set(items);paint()}};
   inp.onkeydown=e=>{if(e.key==='Enter')add()};tm.onchange=()=>{if(inp.value.trim())add()};
   ex.onclick=async()=>{const open=items.filter(x=>!x.done);if(!open.length){ex.textContent='내보낼 할 일이 없어요';return}
