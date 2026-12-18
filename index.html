@@ -308,10 +308,10 @@ weather:{n:'날씨',ic:'⛅',d:'날씨와 기온 (📍로 현재 위치 날씨 �
   const paint=()=>{[...em.querySelectorAll('button[data-e]')].forEach(c=>c.classList.toggle('on',c.dataset.e===v.i));t.value=v.t||'';st.textContent=v.auto?'📍 '+v.auto+' 현재 위치 기준':''};
   ['☀️','⛅','☁️','🌧️','❄️'].forEach(e=>{const x=h('button','',e);x.dataset.e=e;x.onclick=()=>{v.i=e;v.auto=null;commit();paint()};em.append(x)});
   const WI=c=>c===0?'☀️':c<=2?'⛅':c<=48?'☁️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌧️':c<=86?'❄️':'🌧️';
-  const auto=()=>{if(!navigator.geolocation){st.textContent='이 기기에서는 위치를 쓸 수 없어요';return}st.textContent='위치 확인 중…';
+  const auto=()=>{if(!navigator.geolocation){st.textContent='이 기기에서는 위치를 쓸 수 없어요';return}st.textContent='위치 확인 중… (권한 창이 뜨면 허용을 눌러 주세요)';
     navigator.geolocation.getCurrentPosition(async p=>{try{const u='https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude.toFixed(2)+'&longitude='+p.coords.longitude.toFixed(2)+'&current=temperature_2m,weather_code&timezone=auto';
-      const r=await fetch(u);if(!r.ok)throw 0;const c=(await r.json()).current;v.i=WI(c.weather_code);v.t=Math.round(c.temperature_2m)+'°';v.auto=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});commit();paint()}catch(e){st.textContent='날씨를 가져오지 못했어요 (인터넷 연결을 확인하세요)'}},
-      ()=>{st.textContent='위치 권한이 없어요 · 설정 > 개인정보 보호 > 위치 서비스에서 Safari(웹사이트)를 허용해 주세요'},{timeout:12000,maximumAge:600000})};
+      const r=await fetch(u);if(!r.ok)throw new Error('서버 응답 '+r.status);const c=(await r.json()).current;v.i=WI(c.weather_code);v.t=Math.round(c.temperature_2m)+'°';v.auto=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});commit();paint()}catch(e){st.textContent='날씨를 가져오지 못했어요 · '+(e&&e.message||'알 수 없는 오류')}},
+      er=>{st.textContent=(er&&er.code===1?'위치 권한이 꺼져 있어요 · 설정 > 개인정보 보호 및 보안 > 위치 서비스 > Safari 웹사이트를 허용해 주세요':er&&er.code===3?'위치 확인 시간이 지났어요 · 📍를 다시 눌러 보세요':'위치를 알 수 없어요')+' (코드 '+(er&&er.code)+')'},{timeout:12000,maximumAge:600000})};
   if(!ro){const ab=h('button','','📍');ab.title='현재 위치의 날씨를 자동으로 넣기';ab.onclick=auto;em.append(ab)}
   t.type='text';t.placeholder='기온 (예: 21°)';t.oninput=()=>{v.t=t.value;v.auto=null;commit();st.textContent=''};
   b.append(em,t,st);paint();if(!ro&&isToday&&!v.i&&!v.t)auto()}},
