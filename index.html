@@ -114,6 +114,8 @@ dialog::backdrop{background:#0006}
 .stk .sx,.stk .sh{display:none;position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;color:#2b2b33;box-shadow:0 1px 4px #0005;text-align:center;line-height:24px;font-size:13px}
 .stk.sel{outline:2px dashed var(--acc);outline-offset:3px}.stk.sel .sx,.stk.sel .sh{display:block}
 .sx{top:-12px;right:-12px;cursor:pointer}.sh{bottom:-12px;right:-12px;cursor:nwse-resize}
+#selbox{position:absolute;z-index:25;border:2px dashed var(--acc);border-radius:8px;pointer-events:none;display:none}
+#dsa{display:none;gap:6px;align-items:center;flex-wrap:wrap}body.dsel #dsa{display:flex}
 #ink{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
 body.doodling #ink{pointer-events:auto;touch-action:none;cursor:crosshair}
 #tsheet{display:none;margin-top:12px;padding:12px 14px;border-radius:18px;background:#eceaf3}
@@ -160,7 +162,7 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
 <dialog id="dlg"><div style="display:flex;justify-content:space-between;align-items:center"><div class="tabs"><button id="tw" class="on">위젯 추가</button><button id="tt">템플릿</button></div><button id="close">닫기</button></div><div class="gal" id="gal"></div><div id="tsheet"></div></dialog>
 
 <script>
-const KEY='widget-diary-v1';const APPV='2026-12-18.5';
+const KEY='widget-diary-v1';const APPV='2026-12-18.7';
 const THEMES=['linear-gradient(135deg,#fde2e4,#e2ece9 55%,#dfe7fd)','linear-gradient(135deg,#fff1c9,#ffd6c9)','linear-gradient(135deg,#d4f0e3,#cfe8ff)','linear-gradient(135deg,#e6dcff,#ffd9ef)','linear-gradient(135deg,#2d3142,#4f5d75)'];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const SZ={s:'작게 1×1',m:'가로 2×1',l:'크게 2×2',xl:'와이드 4×2'};
@@ -482,11 +484,31 @@ document.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.c
 S.deco=S.deco||{};
 const stage=$('#stage'),ink=$('#ink'),layer=$('#stk-layer');
 const decoGet=()=>S.deco[keyOf(cur)],decoSet=()=>S.deco[keyOf(cur)]||(S.deco[keyOf(cur)]={ink:null,iw:0,ih:0,st:[]});
-let ictx=null,ipen='ball',icolor='#2b2b33',isz=1,ier=false,idraw=false,ilast,isnap,ipath,penSeen=false,selSt=null;const idpr=devicePixelRatio||1;
+const lg=document.createElement('canvas');let lgx=null,lgDirty=false,selV=null,pickMode=false;let ictx=null,ipen='ball',icolor='#2b2b33',isz=1,ier=false,idraw=false,ilast,isnap,ipath,penSeen=false,selSt=null;const idpr=devicePixelRatio||1;
 function inkFit(){const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return false;const nw=Math.round(W*idpr),nh=Math.round(H*idpr);if(ictx&&ink.width===nw&&ink.height===nh)return false;
-  ink.width=nw;ink.height=nh;ictx=ink.getContext('2d');ictx.setTransform(idpr,0,0,idpr,0,0);ictx.lineCap=ictx.lineJoin='round';return true}
-function loadInk(){if(!ictx)return;ictx.save();ictx.setTransform(1,0,0,1,0,0);ictx.clearRect(0,0,ink.width,ink.height);ictx.restore();
-  const d=decoGet();if(d&&d.ink){const im=new Image();im.onload=()=>{const k=stage.clientWidth/d.iw;ictx.drawImage(im,0,0,d.iw*k,d.ih*k)};im.src=d.ink}}
+  ink.width=nw;ink.height=nh;ictx=ink.getContext('2d');ictx.setTransform(idpr,0,0,idpr,0,0);ictx.lineCap=ictx.lineJoin='round';lg.width=nw;lg.height=nh;lgx=lg.getContext('2d');lgx.setTransform(idpr,0,0,idpr,0,0);lgx.lineCap=lgx.lineJoin='round';return true}
+function loadInk(){if(!ictx)return;lgx.save();lgx.setTransform(1,0,0,1,0,0);lgx.clearRect(0,0,lg.width,lg.height);lgx.restore();
+  const d=decoGet();if(d&&d.ink){const im=new Image();im.onload=()=>{const k=stage.clientWidth/d.iw;lgx.drawImage(im,0,0,d.iw*k,d.ih*k);renderInk()};im.src=d.ink}renderInk()}
+/* vector doodles: strokes are objects (pen,color,size,points as fractions of stage width) so they can be selected, copied, recolored and re-ordered */
+function strokeDraw(ctx,st,W){ctx.save();ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=ctx.fillStyle=st.color;const sz=st.sz||1;let lw=2.2*sz,al=1;
+  if(st.pen==='marker')lw=6*sz;else if(st.pen==='pencil'){lw=1.3*sz;al=.55}else if(st.pen==='hl'){lw=16*sz;al=.35;ctx.lineCap='butt'}else if(st.pen==='ballp')lw=2.8*sz;
+  ctx.globalAlpha=al;ctx.lineWidth=lw;
+  if(st.kind==='ell'){ctx.beginPath();ctx.ellipse(st.e[0]*W,st.e[1]*W,Math.max(1,st.e[2]*W),Math.max(1,st.e[3]*W),0,0,Math.PI*2);ctx.stroke()}
+  else{const P=st.pts.map(q=>[q[0]*W,q[1]*W,q[2]==null?.5:q[2]]);
+    if(st.pen==='ballp'&&st.kind==='free'){for(let i=1;i<P.length;i++){ctx.lineWidth=(.8+3.8*P[i][2])*sz;ctx.beginPath();ctx.moveTo(P[i-1][0],P[i-1][1]);ctx.lineTo(P[i][0]+.01,P[i][1]);ctx.stroke()}if(P.length===1){ctx.beginPath();ctx.moveTo(P[0][0],P[0][1]);ctx.lineTo(P[0][0]+.01,P[0][1]);ctx.stroke()}}
+    else{const passes=st.pen==='pencil'?[[0,0],[.9,-.7],[-.8,.8]]:[[0,0]];passes.forEach(o=>{ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q[0]+o[0],q[1]+o[1]):ctx.moveTo(q[0]+o[0],q[1]+o[1]));if(P.length===1)ctx.lineTo(P[0][0]+o[0]+.01,P[0][1]+o[1]);if(st.closed)ctx.closePath();ctx.stroke()})}}
+  ctx.restore()}
+function renderInk(extra){if(!ictx)return;const W=stage.clientWidth;ictx.save();ictx.setTransform(1,0,0,1,0,0);ictx.clearRect(0,0,ink.width,ink.height);ictx.drawImage(lg,0,0);ictx.restore();
+  const d=decoGet();((d&&d.strokes)||[]).forEach(st=>strokeDraw(ictx,st,W));if(extra)strokeDraw(ictx,extra,W);updSel()}
+function sBox(st,W){if(st.kind==='ell')return{x0:(st.e[0]-st.e[2])*W,y0:(st.e[1]-st.e[3])*W,x1:(st.e[0]+st.e[2])*W,y1:(st.e[1]+st.e[3])*W};let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;st.pts.forEach(q=>{x0=Math.min(x0,q[0]*W);x1=Math.max(x1,q[0]*W);y0=Math.min(y0,q[1]*W);y1=Math.max(y1,q[1]*W)});return{x0,y0,x1,y1}}
+function sHit(st,x,y,W,tol){const half=((st.pen==='hl'?16:st.pen==='marker'?6:2.5)*(st.sz||1))/2+tol;
+  if(st.kind==='ell'){const cx=st.e[0]*W,cy=st.e[1]*W,rx=Math.max(1,st.e[2]*W),ry=Math.max(1,st.e[3]*W),v=Math.sqrt(((x-cx)/rx)**2+((y-cy)/ry)**2);return Math.abs(v-1)*Math.min(rx,ry)<half}
+  const P=st.pts.map(q=>[q[0]*W,q[1]*W]);const n=st.closed?P.length:P.length-1;if(P.length===1)return Math.hypot(x-P[0][0],y-P[0][1])<half;
+  for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((x-a[0])*dx+(y-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));if(Math.hypot(x-(a[0]+t*dx),y-(a[1]+t*dy))<half)return true}return false}
+const selbox=h('div','');selbox.id='selbox';stage.append(selbox);
+function selStroke(){const d=decoGet();return d&&selV?(d.strokes||[]).find(q=>q.id===selV):null}
+function updSel(){const st=selStroke(),W=stage.clientWidth;if(!st){selbox.style.display='none';document.body.classList.remove('dsel');return}const b=sBox(st,W),m=10;selbox.style.cssText=`display:block;left:${b.x0-m}px;top:${b.y0-m}px;width:${b.x1-b.x0+2*m}px;height:${b.y1-b.y0+2*m}px`;document.body.classList.add('dsel')}
+function selectStroke(id){selV=id||null;const st=selStroke();if(st){scol.value=st.color;ssz.value=st.sz||1}renderInk()}
 function afterDraw(){selSt=null;requestAnimationFrame(()=>{inkFit();loadInk();renderStickers()})}
 let rzT=0;new ResizeObserver(()=>{cancelAnimationFrame(rzT);rzT=requestAnimationFrame(()=>{if(inkFit()){loadInk()}renderStickers()})}).observe(stage);
 const ipt=(cv,e)=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,p:e.pressure||.5}};
@@ -499,12 +521,56 @@ function iseg(ctx,a,c){ctx.save();
   ctx.restore()}
 const ihl=()=>ipen==='hl'&&!ier;
 function ihlDraw(ctx,snap,path){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(snap,0,0);ctx.restore();ctx.save();ctx.globalAlpha=.35;ctx.strokeStyle=icolor;ctx.lineWidth=16*isz;ctx.lineCap='butt';ctx.lineJoin='round';ctx.beginPath();path.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));if(path.length===1)ctx.lineTo(path[0].x+.01,path[0].y);ctx.stroke();ctx.restore()}
-function attachInk(cv,getCtx,enabled,onEnd){let on=false,last,snap,path;
+/* hold at the end of a stroke -> snap to a clean line / circle / ellipse / triangle / rectangle */
+function recogShape(P){if(P.length<6)return null;const d=(a,c)=>Math.hypot(a.x-c.x,a.y-c.y);let L=0;for(let i=1;i<P.length;i++)L+=d(P[i-1],P[i]);if(L<30)return null;
+  const s0=P[0],e0=P[P.length-1];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(q=>{x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)});const w=x1-x0,h2=y1-y0,diag=Math.hypot(w,h2);
+  const closed=d(s0,e0)<.2*L;
+  if(!closed){const len=d(s0,e0);if(len<20)return null;let dev=0;P.forEach(q=>{const t=Math.abs((e0.x-s0.x)*(s0.y-q.y)-(s0.x-q.x)*(e0.y-s0.y))/len;dev=Math.max(dev,t)});
+    if(dev/len>.09)return null;let a={x:s0.x,y:s0.y},c={x:e0.x,y:e0.y};const ang=Math.atan2(c.y-a.y,c.x-a.x)*180/Math.PI,mod=(Math.abs(ang)%90);
+    if(mod<6||mod>84){if(Math.abs(c.x-a.x)>Math.abs(c.y-a.y)){const y=(a.y+c.y)/2;a.y=c.y=y}else{const x=(a.x+c.x)/2;a.x=c.x=x}}
+    return{k:'poly',pts:[a,c],closed:false}}
+  if(w<24||h2<24)return null;
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=w/2,ry=h2/2;let dv=0;P.forEach(q=>{dv+=Math.abs(Math.sqrt(((q.x-cx)/rx)**2+((q.y-cy)/ry)**2)-1)});dv/=P.length;
+  const rdp=(pts,eps)=>{if(pts.length<3)return pts;let m=0,ix=0;const A=pts[0],B=pts[pts.length-1],len=d(A,B)||1;for(let i=1;i<pts.length-1;i++){const t=Math.abs((B.x-A.x)*(A.y-pts[i].y)-(A.x-pts[i].x)*(B.y-A.y))/len;if(t>m){m=t;ix=i}}
+    if(m>eps){const l=rdp(pts.slice(0,ix+1),eps),r=rdp(pts.slice(ix),eps);return l.slice(0,-1).concat(r)}return[A,B]};
+  if(dv<.1){if(Math.abs(w-h2)/Math.max(w,h2)<.18){const r=(w+h2)/4;return{k:'ell',cx,cy,rx:r,ry:r}}return{k:'ell',cx,cy,rx,ry}}
+  let far=0,fd=-1;P.forEach((q,i)=>{const t=d(q,s0);if(t>fd){fd=t;far=i}});const eps=.07*diag,pts=rdp(P.slice(0,far+1),eps).slice(0,-1).concat(rdp(P.slice(far).concat([s0]),eps));const n=pts.length-1;
+  if(n===3)return{k:'poly',pts:pts.slice(0,3),closed:true};
+  if(n===4){const v=pts.slice(0,4);const ang=(i)=>{const p=v[(i+3)%4],q=v[i],r=v[(i+1)%4],a1=Math.atan2(p.y-q.y,p.x-q.x),a2=Math.atan2(r.y-q.y,r.x-q.x);let t=Math.abs(a1-a2)*180/Math.PI;if(t>180)t=360-t;return t};
+    const sq=[0,1,2,3].every(i=>Math.abs(ang(i)-90)<22);if(sq){return{k:'poly',pts:[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}],closed:true}}return{k:'poly',pts:v,closed:true}}
+  return null}
+function drawShape(ctx,r){ctx.save();ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=ctx.fillStyle=icolor;
+  if(ipen==='hl'){ctx.globalAlpha=.35;ctx.lineWidth=16*isz;ctx.lineCap='butt'}else if(ipen==='marker')ctx.lineWidth=6*isz;else if(ipen==='pencil'){ctx.globalAlpha=.7;ctx.lineWidth=1.6*isz}else ctx.lineWidth=(ipen==='ballp'?2.8:2.2)*isz;
+  ctx.beginPath();if(r.k==='ell')ctx.ellipse(r.cx,r.cy,Math.max(1,r.rx),Math.max(1,r.ry),0,0,Math.PI*2);else{r.pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));if(r.closed)ctx.closePath()}ctx.stroke();ctx.restore()}
+function attachInk(cv,getCtx,enabled,onEnd){let on=false,last,snap,path,base=null,pts=[],ht=0,snapped=false;
+  const arm=()=>{clearTimeout(ht);ht=setTimeout(()=>{if(!on||snapped||ier||!pts.length)return;const r=recogShape(pts);if(!r)return;const ctx=getCtx();if(!ctx)return;snapped=true;
+    const bs=ihl()?snap:base;if(!bs)return;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(bs,0,0);ctx.restore();drawShape(ctx,r);if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},650)};
   cv.onpointerdown=e=>{const ctx=getCtx();if(!enabled()||!ctx)return;if(e.pointerType==='pen')penSeen=true;if(e.pointerType==='touch'&&penSeen)return;e.stopPropagation();
-    cv.setPointerCapture(e.pointerId);on=true;last=ipt(cv,e);if(ihl()){snap=ctx.getImageData(0,0,cv.width,cv.height);path=[last];ihlDraw(ctx,snap,path)}else iseg(ctx,last,last);e.preventDefault()};
-  cv.onpointermove=e=>{if(!on)return;const ctx=getCtx();(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>{const c=ipt(cv,ev);if(ihl()){path.push(c);ihlDraw(ctx,snap,path)}else iseg(ctx,last,c);last=c})};
-  cv.onpointerup=cv.onpointercancel=()=>{if(!on)return;on=false;snap=null;onEnd()}}
-attachInk(ink,()=>ictx,()=>document.body.classList.contains('doodling'),()=>{const d=decoSet();d.ink=ink.toDataURL();d.iw=stage.clientWidth;d.ih=stage.clientHeight;save()});
+    cv.setPointerCapture(e.pointerId);on=true;snapped=false;last=ipt(cv,e);pts=[last];base=null;
+    if(ihl()){snap=ctx.getImageData(0,0,cv.width,cv.height);path=[last];ihlDraw(ctx,snap,path)}else{if(!ier)try{base=ctx.getImageData(0,0,cv.width,cv.height)}catch(_){base=null}iseg(ctx,last,last)}arm();e.preventDefault()};
+  cv.onpointermove=e=>{if(!on||snapped)return;const ctx=getCtx();(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>{const c=ipt(cv,ev);if(ihl()){path.push(c);ihlDraw(ctx,snap,path)}else iseg(ctx,last,c);if(Math.hypot(c.x-last.x,c.y-last.y)>=1)pts.push(c);if(Math.hypot(c.x-last.x,c.y-last.y)>2.5)arm();last=c})};
+  cv.onpointerup=cv.onpointercancel=()=>{if(!on)return;on=false;clearTimeout(ht);snap=null;base=null;onEnd()}}
+(function(){let on=false,mode='',cs=null,last,ht=0,snapped=false,ds=null,orig=null,lgTouched=false;const W=()=>stage.clientWidth,fr=c=>[c.x/W(),c.y/W(),c.p];
+  const arm=()=>{clearTimeout(ht);ht=setTimeout(()=>{if(!on||mode!=='draw'||snapped||!cs)return;const w=W(),r=recogShape(cs.pts.map(q=>({x:q[0]*w,y:q[1]*w})));if(!r)return;snapped=true;
+    if(r.k==='ell'){cs.kind='ell';cs.e=[r.cx/w,r.cy/w,r.rx/w,r.ry/w];cs.pts=[]}else{cs.kind='poly';cs.pts=r.pts.map(q=>[q.x/w,q.y/w,.5]);cs.closed=r.closed}renderInk(cs);if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},650)};
+  const eraseAt=c=>{const d=decoGet(),w=W();if(d&&d.strokes){const n=d.strokes.length;d.strokes=d.strokes.filter(q=>!sHit(q,c.x,c.y,w,10));if(d.strokes.length!==n){if(selV&&!selStroke())selV=null;renderInk()}}
+    lgx.save();lgx.globalCompositeOperation='destination-out';lgx.beginPath();lgx.arc(c.x,c.y,12,0,Math.PI*2);lgx.fill();lgx.restore();lgTouched=true;renderInk()};
+  ink.onpointerdown=e=>{if(!document.body.classList.contains('doodling')||!ictx)return;if(e.pointerType==='pen')penSeen=true;if(e.pointerType==='touch'&&penSeen)return;e.stopPropagation();ink.setPointerCapture(e.pointerId);on=true;snapped=false;lgTouched=false;last=ipt(ink,e);e.preventDefault();
+    if(pickMode){const d=decoGet(),w=W();let hit=null;if(d&&d.strokes)for(let i=d.strokes.length-1;i>=0;i--)if(sHit(d.strokes[i],last.x,last.y,w,12)){hit=d.strokes[i];break}
+      selectStroke(hit&&hit.id);if(hit){mode='move';ds=last;orig=JSON.parse(JSON.stringify(hit))}else mode='';return}
+    if(ier){mode='erase';eraseAt(last);return}
+    mode='draw';cs={id:uid(),pen:ipen,color:icolor,sz:isz,kind:'free',pts:[fr(last)]};if(selV){selV=null}if(ihl())renderInk(cs);else{renderInk();iseg(ictx,last,last)}arm()};
+  ink.onpointermove=e=>{if(!on)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    evs.forEach(ev=>{const c=ipt(ink,ev);
+      if(mode==='move'){const st=selStroke();if(!st)return;const dx=(c.x-ds.x)/W(),dy=(c.y-ds.y)/W();if(st.kind==='ell'){st.e=[orig.e[0]+dx,orig.e[1]+dy,orig.e[2],orig.e[3]]}else st.pts=orig.pts.map(q=>[q[0]+dx,q[1]+dy,q[2]]);renderInk()}
+      else if(mode==='erase'){eraseAt(c)}
+      else if(mode==='draw'&&!snapped){cs.pts.push(fr(c));if(ihl())renderInk(cs);else iseg(ictx,last,c);if(Math.hypot(c.x-last.x,c.y-last.y)>2.5)arm()}
+      last=c})};
+  ink.onpointerup=ink.onpointercancel=()=>{if(!on)return;on=false;clearTimeout(ht);
+    if(mode==='draw'&&cs){const d=decoSet();d.strokes=d.strokes||[];d.strokes.push(cs);cs=null;save();renderInk()}
+    else if(mode==='move'){save()}
+    else if(mode==='erase'){const d=decoSet();if(lgTouched){d.ink=lg.toDataURL();d.iw=stage.clientWidth;d.ih=stage.clientHeight}save()}
+    mode=''}})();
 /* toolbar */
 const dtb=h('div','');dtb.id='dtb';
 const dsel=h('select');[['ball','🖊️ 볼펜'],['ballp','🖋️ 볼펜(필압)'],['pencil','🖍️ 색연필'],['hl','🖌️ 형광펜'],['marker','🖊 보드마카']].forEach(([k,l])=>dsel.append(Object.assign(h('option'),{value:k,textContent:l})));
@@ -512,11 +578,25 @@ dsel.onchange=()=>{ipen=dsel.value;ier=false;der.classList.remove('on')};
 const dci=h('input');dci.type='color';dci.value=icolor;dci.oninput=()=>{icolor=dci.value;ier=false;der.classList.remove('on')};
 const dsw=h('span','sws');['#2b2b33','#e5484d','#ff8a3d','#f5c518','#2fb344','#3b82f6','#8b5cf6','#ec4899'].forEach(c=>{const i=h('i');i.style.background=c;i.onclick=()=>{icolor=c;dci.value=c;ier=false;der.classList.remove('on')};dsw.append(i)});
 const drg=h('input');drg.type='range';drg.min=.5;drg.max=3;drg.step=.1;drg.value=1;drg.title='굵기';drg.style.width='70px';drg.oninput=()=>isz=+drg.value;
-const der=h('button','pill','지우개');der.onclick=()=>{ier=!ier;der.classList.toggle('on',ier)};
-const dcl=h('button','pill','🗑 낙서 지우기');dcl.onclick=()=>{if(stkDraw){const c=layer.querySelector('.stk.drawing .sc');if(c&&c._clear)c._clear();return}const d=decoGet();if(d)d.ink=null;save();loadInk()};
+const der=h('button','pill','지우개');
+const dcl=h('button','pill','🗑 낙서 지우기');dcl.onclick=()=>{if(stkDraw){const c=layer.querySelector('.stk.drawing .sc');if(c&&c._clear)c._clear();return}const d=decoGet();if(d){d.ink=null;d.strokes=[]}selV=null;save();loadInk()};
 const ddn=h('button','pill on','완료');ddn.onclick=()=>{setDoodle(false);if(stkDraw)setSDraw(null)};
-dtb.append(dsel,dsw,dci,drg,der,dcl,ddn);document.body.append(dtb);
-function setDoodle(on){document.body.classList.toggle('doodling',on);$('#doodle').classList.toggle('on',on);if(on&&editing){editing=false;draw()}}
+const dpk=h('button','pill','☝️ 선택');dpk.title='낙서를 눌러 선택 · 끌어서 옮기기';dpk.onclick=()=>{pickMode=!pickMode;dpk.classList.toggle('on',pickMode);if(pickMode){ier=false;der.classList.remove('on')}else selectStroke(null)};
+der.onclick=()=>{ier=!ier;der.classList.toggle('on',ier);if(ier){pickMode=false;dpk.classList.remove('on');selectStroke(null)}};
+const dsa=h('span','dsa');dsa.id='dsa';
+const scol=h('input');scol.type='color';scol.title='선택한 낙서 색';scol.oninput=()=>{const st=selStroke();if(st){st.color=scol.value;save();renderInk()}};
+const ssz=h('input');ssz.type='range';ssz.min=.5;ssz.max=4;ssz.step=.1;ssz.value=1;ssz.title='선택한 낙서 두께';ssz.style.width='70px';ssz.oninput=()=>{const st=selStroke();if(st){st.sz=+ssz.value;save();renderInk()}};
+const sdp=h('button','pill','복제');sdp.onclick=()=>{const d=decoGet(),st=selStroke();if(!st)return;const c=JSON.parse(JSON.stringify(st));c.id=uid();const o=.03;if(c.kind==='ell')c.e=[c.e[0]+o,c.e[1]+o,c.e[2],c.e[3]];else c.pts=c.pts.map(q=>[q[0]+o,q[1]+o,q[2]]);d.strokes.push(c);save();selectStroke(c.id)};
+const ovl=(a,b)=>!(a.x1<b.x0||b.x1<a.x0||a.y1<b.y0||b.y1<a.y0);
+const sz2=dir=>{const d=decoGet(),st=selStroke();if(!st)return;const A=d.strokes,i=A.indexOf(st),w=stage.clientWidth,bb=sBox(st,w);let j=-1;
+  if(dir>0){for(let k=i+1;k<A.length;k++)if(ovl(bb,sBox(A[k],w))){j=k;break}if(j<0)j=A.length-1}else{for(let k=i-1;k>=0;k--)if(ovl(bb,sBox(A[k],w))){j=k;break}if(j<0)j=0}
+  if(j===i)return;A.splice(i,1);A.splice(j,0,st);save();renderInk()};
+const sfr=h('button','pill','↑ 앞으로');sfr.title='겹친 낙서 중 바로 위로 (맨 위면 그대로)';sfr.onclick=()=>sz2(1);
+const sbk=h('button','pill','↓ 뒤로');sbk.title='겹친 낙서 중 바로 아래로';sbk.onclick=()=>sz2(-1);
+const sdl=h('button','pill','선택 삭제');sdl.onclick=()=>{const d=decoGet(),st=selStroke();if(!st)return;d.strokes=d.strokes.filter(q=>q!==st);selV=null;save();renderInk()};
+dsa.append(scol,ssz,sdp,sfr,sbk,sdl);
+dtb.append(dsel,dsw,dci,drg,dpk,der,dsa,dcl,ddn);document.body.append(dtb);
+function setDoodle(on){if(!on){selV=null;pickMode=false;dpk.classList.remove('on');updSel()}document.body.classList.toggle('doodling',on);$('#doodle').classList.toggle('on',on);if(on&&editing){editing=false;draw()}}
 $('#doodle').onclick=()=>setDoodle(!document.body.classList.contains('doodling'));
 /* stickers */
 let stkDraw=null;S.lib=S.lib||[];
@@ -632,7 +712,7 @@ $('#phm').onclick=()=>reveal();
 const dv=$('#dv'),strip=$('#strip');let selDate=null,io=null,cards=[],raf=0;
 const RANGE=45,dayOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
 let lvl='day',anchor=null,midIdx=RANGE;const LV=['day','month','year'];
-const hasData=d=>{const k=keyOf(d),x=S.data[k],dc=S.deco&&S.deco[k];return (!!x&&Object.values(x).some(v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)))||!!(dc&&(dc.ink||(dc.st&&dc.st.length)))};
+const hasData=d=>{const k=keyOf(d),x=S.data[k],dc=S.deco&&S.deco[k];return (!!x&&Object.values(x).some(v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)))||!!(dc&&(dc.ink||(dc.st&&dc.st.length)||(dc.strokes&&dc.strokes.length)))};
 function openDV(to,level){
   lvl=level||'day';dv.classList.remove('lv-day','lv-month','lv-year');dv.classList.add('lv-'+lvl);[...dv.querySelectorAll('.dvlv .pill')].forEach(b=>b.classList.toggle('on',b.dataset.lv===lvl));
   const wasOpen=dv.classList.contains('open');
