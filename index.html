@@ -33,6 +33,8 @@ button:active{transform:scale(.96)}
 .w.drag{animation:none;z-index:20;opacity:.85;box-shadow:0 14px 30px #0004}
 .w.over{outline:3px dashed var(--acc)}
 .rz{display:none;position:absolute;right:6px;bottom:6px;width:26px;height:26px;z-index:6;cursor:nwse-resize;touch-action:none}.rz:after{content:'';position:absolute;right:3px;bottom:3px;width:14px;height:14px;border-right:4px solid var(--acc);border-bottom:4px solid var(--acc);border-radius:0 0 8px 0}.edit .rz{display:block}.edit .memo-w .mtool{right:42px}.w.resizing{outline:2px dashed var(--acc);outline-offset:-3px}
+.appg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}.appb{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:inherit;padding:6px 2px;border-radius:14px;background:#fff9;-webkit-tap-highlight-color:transparent}.appb span{font-size:26px}.appb small{font-size:11px;color:var(--sub)}.appb i{position:absolute;top:-4px;right:-2px;font-style:normal;font-size:10px;background:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;text-align:center;box-shadow:0 1px 3px #0004}
+#bkd .bkb{display:block;width:100%;margin-top:10px;padding:12px;border-radius:14px;font-size:15px}#bkd small{display:block;color:var(--sub);margin-top:6px;line-height:1.45}
 .ctl{display:none;position:absolute;top:6px;right:6px;gap:4px;z-index:5}
 .edit .ctl{display:flex}
 .ctl button{width:26px;height:26px;padding:0;border-radius:50%;font-size:13px;background:#fff;box-shadow:0 1px 4px #0003}
@@ -137,12 +139,19 @@ body.doodling #dtb,body.sdraw #dtb{display:flex}
     <button class="pill" id="cal" title="날짜 미니어처 보기 (화면 맨 위에서 아래로 당겨도 열려요)">📅</button>
     <button class="pill" id="add" title="위젯 추가" aria-label="위젯 추가">＋</button>
     <button class="pill" id="doodle" title="위젯 위·빈칸에 손글씨 낙서" aria-label="낙서">✍️</button>
+    <button class="pill" id="bk" title="일기 백업 · 복원 (iCloud Drive)" aria-label="백업">☁️</button>
     <button class="pill" id="stk" title="스티커 · 저장해 둔 이미지 보기/붙이기" aria-label="스티커">🖼️</button><input type="file" id="stkf" accept="image/*" multiple style="display:none">
     <div class="sw" id="sw"></div>
   </header>
   <div id="stage"><div id="grid"></div><div id="stk-layer"></div><canvas id="ink"></canvas></div>
 </div>
 <div id="dv" aria-hidden="true"><div class="dvtop"><button class="pill" id="dvt">오늘</button><div class="dvdate"><small id="dvy"></small><b id="dvd" title="눌러서 날짜 숫자로 이동" style="cursor:pointer"></b><input id="dvi" type="text" inputmode="numeric" autocomplete="off" placeholder="20261225 · 12/25" style="display:none;text-align:center;font:inherit;font-size:20px;font-weight:700;border:2px solid var(--acc);border-radius:12px;padding:2px 8px;width:11em;background:#fff;color:#2b2b33"></div><button class="pill" id="dvx">닫기</button></div><div class="cur"></div><div id="ruler"><i id="tmark"></i></div><div id="strip"></div><div class="dvhint">두 손가락으로 오므리면 월·년 보기로, 벌리면 다시 확대 · 좌우로 밀어서 이동 · 카드를 한 번 누르면 선택, 가운데 카드를 다시 누르면 열기 · 위의 날짜를 눌러 숫자로 이동</div></div>
+<dialog id="bkd"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">일기 백업 · 복원</b><button id="bkx">닫기</button></div>
+<small id="bkl"></small>
+<button class="pill on bkb" id="bks">☁️ 백업 파일 저장하기</button>
+<small>저장 화면에서 <b>“파일에 저장”</b> → <b>iCloud Drive</b>를 고르면 iCloud에 보관돼요. 일기·메모·사진·낙서·스티커·설정이 모두 들어가요.</small>
+<button class="pill bkb" id="bkr">📥 백업 파일 불러오기</button><input type="file" id="bkf" accept=".json,application/json" style="display:none">
+<small id="bkm"></small><button class="pill bkb" id="bkc" style="display:none;background:#e5484d;color:#fff"></button></dialog>
 <dialog id="slib"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">스티커 이미지</b><button id="slibx">닫기</button></div><div class="gal" id="slg"></div></dialog>
 <dialog id="dlg"><div style="display:flex;justify-content:space-between;align-items:center"><div class="tabs"><button id="tw" class="on">위젯 추가</button><button id="tt">템플릿</button></div><button id="close">닫기</button></div><div class="gal" id="gal"></div><div id="tsheet"></div></dialog>
 
@@ -271,6 +280,14 @@ habit:{n:'습관 트래커',ic:'✅',d:'제목·이모지 수정 가능, 일요�
     const c=h('button','hs'+(on?' on':'')+(keyOf(day)===todayK?' today':''),`<span>${o.emoji}</span>`);
     c.title=D[i]+'요일';c.onclick=()=>{arr[i]=arr[i]?0:1;H[wk]=arr.slice();save();paint()};g.append(c)});cnt.textContent=arr.filter(Boolean).length+' / 7'};
   paint();b.append(pick,g,cnt)}},
+apps:{n:'앱 바로가기',ic:'📲',d:'건강·미리알림·캘린더·날씨 앱 열기 (앱 안의 내용을 가져오지는 않아요)',sizes:['s','m','l','xl'],r(b,v,set,w,ro){
+  const o=w.opt=w.opt||{};const L=o.apps=o.apps||[{n:'건강',i:'❤️',u:'x-apple-health://'},{n:'미리알림',i:'✅',u:'x-apple-reminderkit://'},{n:'캘린더',i:'📅',u:'calshow://'},{n:'날씨',i:'⛅',u:'weather://'}];
+  const g=h('div','appg'),ok=u=>/^[a-z][a-z0-9+.\-]*:\/\/\S*$/i.test(u)&&!/^(javascript|data|vbscript|file):/i.test(u);
+  const paint=()=>{g.innerHTML='';L.forEach((a,idx)=>{const c=h('a','appb');c.href=ok(a.u)?a.u:'#';c.innerHTML='<span>'+(a.i||'📱')+'</span><small></small>';c.querySelector('small').textContent=a.n;
+    if(!ro&&!editing){const x=h('i','','✕');x.title='삭제';x.onclick=e=>{e.preventDefault();e.stopPropagation();L.splice(idx,1);save();paint()};c.append(x)}g.append(c)})};
+  paint();b.append(g);
+  if(!ro&&!editing&&w.size!=='s'){const f=h('div','row line'),nm=h('input'),ur=h('input'),ad=h('button','','＋');nm.type=ur.type='text';nm.placeholder='이름';ur.placeholder='주소 (예: shortcuts://)';nm.style.width='34%';
+    ad.onclick=()=>{const n=nm.value.trim(),u=ur.value.trim();if(!n||!ok(u)){ur.style.borderColor='#e5484d';return}L.push({n,i:'📱',u});save();nm.value=ur.value='';ur.style.borderColor='';paint()};f.append(nm,ur,ad);b.append(f)}}},
 links:{n:'링크',ic:'🔗',d:'자주 쓰는 링크 모음 (탭하면 새 창으로 열림)',sizes:['s','m','l','xl'],r(b,v,set,w){
   const o=w.opt=w.opt||{},L=o.links=o.links||[];const list=h('div'),f=h('div','row line'),nm=h('input'),ur=h('input');
   nm.type=ur.type='text';nm.placeholder='이름';ur.placeholder='https://…';nm.style.width='38%';f.append(nm,ur);
@@ -285,7 +302,19 @@ sleep:{n:'수면',ic:'🌙',d:'수면 시간 슬라이더',sizes:['s','m'],r(b,v
 rating:{n:'오늘의 점수',ic:'⭐',d:'별점으로 하루 평가',sizes:['s','m'],r(b,v,set){const w=h('div','stars center');w.style.flexWrap='wrap';w.style.gap='0';const p=n=>[...w.children].forEach((c,j)=>c.classList.toggle('on',j<n));for(let i=1;i<=5;i++){const x=h('button','','⭐');x.onclick=()=>{const n=v===i?0:i;v=n;set(n);p(n)};w.append(x)}p(v||0);b.append(w)}},
 gratitude:{n:'감사 3줄',ic:'🌷',d:'감사한 일 세 가지',sizes:['m','l'],r(b,v,set){v=v||['','',''];v.forEach((s,i)=>{const x=h('input','line');x.type='text';x.placeholder=(i+1)+'. 감사한 일';x.value=s;x.oninput=()=>{v[i]=x.value;set(v)};b.append(x)})}},
 photo:{n:'사진',ic:'🖼️',d:'오늘의 사진 한 장',sizes:['s','m','l','xl'],r(b,v,set){const paint=()=>{b.innerHTML='';if(v){const i=h('img','ph');i.src=v;i.onclick=()=>{if(!editing&&confirm2()){v=null;set(null);paint()}};b.append(i)}else{const l=h('label','pick','＋ 사진 선택');const f=h('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const m=800,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);v=c.toDataURL('image/jpeg',.8);set(v);paint()};im.src=fr.result};fr.readAsDataURL(file)};l.append(f);b.append(l)}};paint()}},
-weather:{n:'날씨',ic:'⛅',d:'날씨와 기온',sizes:['s','m'],r(b,v,set){v=v||{i:null,t:''};const w=h('div','emo');['☀️','⛅','☁️','🌧️','❄️'].forEach(e=>{const x=h('button',v.i===e?'on':'',e);x.onclick=()=>{v.i=e;set(v);[...w.children].forEach(c=>c.classList.toggle('on',c.textContent===e))};w.append(x)});const t=h('input','line');t.type='text';t.placeholder='기온 (예: 21°)';t.value=v.t;t.oninput=()=>{v.t=t.value;set(v)};b.append(w,t)}},
+weather:{n:'날씨',ic:'⛅',d:'날씨와 기온 (📍로 현재 위치 날씨 자동 입력)',sizes:['s','m'],r(b,v,set,w,ro){v=v||{i:null,t:''};const k=keyOf(cur),isToday=k===keyOf(new Date());
+  const em=h('div','emo'),t=h('input','line'),st=h('small');st.style.cssText='display:block;color:var(--sub);margin-top:2px;min-height:1em';
+  const commit=()=>{(S.data[k]=S.data[k]||{})[w.id]=v;save()};
+  const paint=()=>{[...em.querySelectorAll('button[data-e]')].forEach(c=>c.classList.toggle('on',c.dataset.e===v.i));t.value=v.t||'';st.textContent=v.auto?'📍 '+v.auto+' 현재 위치 기준':''};
+  ['☀️','⛅','☁️','🌧️','❄️'].forEach(e=>{const x=h('button','',e);x.dataset.e=e;x.onclick=()=>{v.i=e;v.auto=null;commit();paint()};em.append(x)});
+  const WI=c=>c===0?'☀️':c<=2?'⛅':c<=48?'☁️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌧️':c<=86?'❄️':'🌧️';
+  const auto=()=>{if(!navigator.geolocation){st.textContent='이 기기에서는 위치를 쓸 수 없어요';return}st.textContent='위치 확인 중…';
+    navigator.geolocation.getCurrentPosition(async p=>{try{const u='https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude.toFixed(2)+'&longitude='+p.coords.longitude.toFixed(2)+'&current=temperature_2m,weather_code&timezone=auto';
+      const r=await fetch(u);if(!r.ok)throw 0;const c=(await r.json()).current;v.i=WI(c.weather_code);v.t=Math.round(c.temperature_2m)+'°';v.auto=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});commit();paint()}catch(e){st.textContent='날씨를 가져오지 못했어요 (인터넷 연결을 확인하세요)'}},
+      ()=>{st.textContent='위치 권한이 없어요 · 설정 > 개인정보 보호 > 위치 서비스에서 Safari(웹사이트)를 허용해 주세요'},{timeout:12000,maximumAge:600000})};
+  if(!ro){const ab=h('button','','📍');ab.title='현재 위치의 날씨를 자동으로 넣기';ab.onclick=auto;em.append(ab)}
+  t.type='text';t.placeholder='기온 (예: 21°)';t.oninput=()=>{v.t=t.value;v.auto=null;commit();st.textContent=''};
+  b.append(em,t,st);paint();if(!ro&&isToday&&!v.i&&!v.t)auto()}},
 expense:{n:'가계부',ic:'💰',d:'오늘 쓴 돈 기록',sizes:['m','l'],r(b,v,set){const items=v||[];const list=h('div');const n=h('input');n.type='text';n.placeholder='항목';const a=h('input');a.type='number';a.placeholder='금액';const f=h('div','row');f.append(n,a);a.style.width='90px';const tot=h('div','tot');
   const paint=()=>{list.innerHTML='';let s=0;items.forEach((it,i)=>{s+=it.a;const r=h('div','row',`<span>${esc(it.n)}</span><span style="margin-left:auto">${it.a.toLocaleString()}</span>`);const x=h('button','x','✕');x.onclick=()=>{items.splice(i,1);set(items);paint()};r.append(x);list.append(r)});tot.textContent='합계 '+s.toLocaleString()+'원'};
   a.onkeydown=n.onkeydown=e=>{if(e.key==='Enter'&&n.value.trim()&&a.value){items.push({n:n.value.trim(),a:+a.value});n.value=a.value='';set(items);paint()}};paint();b.append(list,f,tot)}}
@@ -329,7 +358,7 @@ function build(gridEl,date,ro){
     const el=h('section','w '+w.size);el.dataset.id=w.id;
     const h4e=h('h4','',def.ic+' '+def.n);el.append(h4e);if(w.type==='memo')memoHead(h4e,w,ro,el);
     const b=h('div','body');el.append(b);
-    def.r(b,d[w.id],val=>{day()[w.id]=val;save()},w);
+    def.r(b,d[w.id],val=>{day()[w.id]=val;save()},w,ro);
     if(!ro){const c=h('div','ctl');
     if(def.sizes.length>1){const rz=h('div','rz');rz.title='대각선으로 끌어서 크기 조절';el.append(rz);
       const DIM={s:[1,1],m:[2,1],l:[2,2],xl:[4,2]};
@@ -575,6 +604,22 @@ function openEditor(src,cb){
   }
 }
 
+/* ---------- backup / restore (via Files app -> iCloud Drive) ---------- */
+(function(){const dg=$('#bkd'),msg=$('#bkm'),lbl=$('#bkl'),cb=$('#bkc');let pending=null;
+  const fmt=t=>t?new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const paintL=()=>{lbl.textContent=S.lastBackup?'마지막 백업: '+fmt(S.lastBackup):'아직 백업한 적이 없어요'};
+  $('#bk').onclick=()=>{pending=null;cb.style.display='none';msg.textContent='';paintL();dg.showModal()};$('#bkx').onclick=()=>dg.close();
+  $('#bks').onclick=async()=>{S.lastBackup=Date.now();const d=new Date(),nm='dear-diary-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json';
+    const blob=new Blob([JSON.stringify({app:'dear-diary',v:1,saved:new Date().toISOString(),state:S})],{type:'application/json'}),f=new File([blob],nm,{type:'application/json'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Dear Diary 백업'});save();paintL();msg.textContent='공유 창에서 저장한 뒤 완료예요'}
+      else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);save();paintL();msg.textContent='파일을 내려받았어요 · 파일 앱에서 iCloud Drive로 옮겨 두세요'}}
+    catch(e){if(e&&e.name==='AbortError'){S.lastBackup=null;msg.textContent='저장을 취소했어요'}else msg.textContent='백업 파일을 만들지 못했어요'}};
+  $('#bkr').onclick=()=>$('#bkf').click();
+  $('#bkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;cb.style.display='none';pending=null;
+    try{const x=JSON.parse(await f.text()),st=x&&x.state;if(!x||x.app!=='dear-diary'||!st||!Array.isArray(st.layout)||typeof st.data!=='object')throw 0;
+      pending=st;const days=Object.keys(st.data||{}).length;msg.textContent='불러올 백업: 기록이 있는 날 '+days+'일'+(x.saved?' · '+fmt(x.saved)+' 저장':'')+'. 지금 이 기기의 내용은 이 백업으로 바뀌어요(바뀌기 전 내용은 기기에 한 번 보관돼요).';cb.textContent='이 백업으로 덮어쓰기';cb.style.display='block'}
+    catch(err){msg.textContent='Dear Diary 백업 파일이 아니에요'}};
+  cb.onclick=()=>{if(!pending)return;try{localStorage.setItem(KEY+'-prev',localStorage.getItem(KEY)||'');localStorage.setItem(KEY,JSON.stringify(pending));location.reload()}catch(e){msg.textContent='저장 공간이 부족해서 불러오지 못했어요'}}})();
 /* ---------- date browser (pull down) ---------- */
 const dv=$('#dv'),strip=$('#strip');let selDate=null,io=null,cards=[],raf=0;
 const RANGE=45,dayOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
